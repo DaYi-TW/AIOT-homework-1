@@ -1,4 +1,3 @@
-
 import streamlit as st
 import numpy as np
 import matplotlib.pyplot as plt
@@ -24,19 +23,15 @@ model.fit(X, y)
 y_pred = model.predict(X)
 
 # --- 4. Outlier Detection ---
-residuals = y - y_pred
-outlier_threshold = 2 * np.std(residuals)
-outliers = np.where(np.abs(residuals) > outlier_threshold)[0]
+residuals = (y - y_pred).flatten()
+sorted_indices = np.argsort(np.abs(residuals))[::-1]
+top_outliers_indices = sorted_indices[:min(n_outliers, len(sorted_indices))]
 
-# Top 5 outliers
-top_outliers_indices = np.argsort(np.abs(residuals).flatten())[::-1][:n_outliers]
-top_outliers_data = {
+top_outliers_df = pd.DataFrame({
     "X": X[top_outliers_indices].flatten(),
     "y (Actual)": y[top_outliers_indices].flatten(),
-    "Residual": residuals[top_outliers_indices].flatten()
-}
-top_outliers_df = pd.DataFrame(top_outliers_data)
-
+    "Residual": residuals[top_outliers_indices]
+})
 
 # --- 5. Main Panel ---
 st.title("Linear Regression Interactive Platform")
@@ -47,8 +42,14 @@ fig, ax = plt.subplots()
 # Plot all data points in blue
 ax.scatter(X, y, color="blue", alpha=0.6, label="Generated Data")
 
-# Highlight outliers in purple
-ax.scatter(X[outliers], y[outliers], color='purple', label='Outliers')
+# Highlight top outliers in purple if any exist
+if len(top_outliers_indices) > 0:
+    ax.scatter(
+        X[top_outliers_indices],
+        y[top_outliers_indices],
+        color="purple",
+        label="Top Outliers"
+    )
 
 # Plot the regression line in red
 ax.plot(X, y_pred, color="red", linewidth=2, label="Linear Regression")
@@ -65,6 +66,7 @@ col1, col2 = st.columns(2)
 col1.metric("Coefficient (Slope a)", f"{model.coef_[0][0]:.4f}")
 col2.metric("Intercept (b)", f"{model.intercept_[0]:.4f}")
 
-# --- 5c. Top 5 Outliers Table ---
-st.header(f"Top {n_outliers} Outliers")
+# --- 5c. Top Outliers Table ---
+display_count = len(top_outliers_indices)
+st.header(f"Top {display_count} Outliers" if display_count else "Top Outliers")
 st.table(top_outliers_df)
